@@ -177,6 +177,9 @@ zwischen Vorprüfung und Zeilensperre verschwinden und verlangt ebenfalls 403
 ohne Eintrag. Der Modellschutz bleibt zusätzlich bestehen; ein produktiver
 Schreibtest ist damit nicht belegt.
 
+Geschützte Typ- und Elternfelder werden vor jeder Änderung mit 403 abgewiesen.
+`CalendarEventPermissionsTest` prüft den Status und unveränderte Daten.
+
 Beim Kalender-Termin-POST muss die angegebene Anbieter-ID aktuell einem
 Anbieter gehören. Vor der Transaktion und erneut nach dem Sperren der
 Elternzeilen prüft der Controller den Zieltyp; ein Kunde oder unbekanntes
