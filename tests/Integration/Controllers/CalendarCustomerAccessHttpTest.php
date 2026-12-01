@@ -19,6 +19,8 @@ final class CalendarCustomerAccessHttpTest extends TestCase
     private ?DefenseCycleHttpServer $server = null;
     private array $credentials = [];
     private ?array $limitCustomerAccessSnapshot = null;
+    /** @var array<string, array<string, mixed>|null> */
+    private array $requiredCustomerSettingsSnapshot = [];
     /** @var list<int> */
     private array $foreignCustomerIds = [];
     private ?int $foreignCustomerId = null;
@@ -766,6 +768,123 @@ final class CalendarCustomerAccessHttpTest extends TestCase
         }
     }
 
+    public function testProviderAndSecretaryCanCreateNameOnlyCustomersWithOwnAppointments(): void
+    {
+        $fixture = $this->fixture;
+        self::assertNotNull($fixture);
+        $createdCustomerIds = [];
+        $createdAppointmentIds = [];
+        $createdCustomerNames = [];
+        $createdAppointmentMarkers = [];
+
+        try {
+            $this->snapshotRequiredCustomerSettings();
+            $this->setRequiredCustomerSettings('0');
+            get_instance()->db->update('settings', ['value' => '1'], ['name' => 'limit_customer_access']);
+            get_instance()->load->library('permissions');
+            $cases = [
+                [
+                    'client' => $this->login($this->credentials['provider_username'], $this->credentials['password']),
+                    'provider_id' => $fixture->providerId,
+                    'actor_id' => $fixture->providerId,
+                    'suffix' => 'provider-name-only',
+                    'hour' => '13',
+                ],
+            ];
+            [$secretaryUsername, $secretaryPassword] = $this->createSecretary(
+                $fixture->providerId,
+                $fixture->run . '-name-only',
+            );
+            $cases[] = [
+                'client' => $this->login($secretaryUsername, $secretaryPassword),
+                'provider_id' => $fixture->providerId,
+                'actor_id' => $this->secretaryId,
+                'suffix' => 'secretary-name-only',
+                'hour' => '15',
+            ];
+
+            foreach ($cases as $case) {
+                $lastName = $fixture->run . '-' . $case['suffix'];
+                $marker = $fixture->run . '-' . $case['suffix'] . '-appointment';
+                $createdCustomerNames[] = $lastName;
+                $createdAppointmentMarkers[] = $marker;
+                $response = $case['client']->post('calendar/save_appointment', [
+                    'appointment_data' => [
+                        'start_datetime' => date('Y-m-d', strtotime('+14 days')) . ' ' . $case['hour'] . ':00:00',
+                        'end_datetime' => date('Y-m-d', strtotime('+14 days')) . ' ' . $case['hour'] . ':30:00',
+                        'notes' => $marker,
+                        'id_users_provider' => $case['provider_id'],
+                        'id_services' => $fixture->serviceId,
+                        'is_unavailability' => false,
+                    ],
+                    'customer_data' => [
+                        'first_name' => 'Synthetic',
+                        'last_name' => $lastName,
+                        'timezone' => 'UTC',
+                        'language' => 'english',
+                    ],
+                ]);
+                self::assertSame(200, $response->statusCode, $response->body);
+                self::assertTrue(
+                    (bool) (json_decode($response->body, true, 512, JSON_THROW_ON_ERROR)['success'] ?? false),
+                );
+                $customer = get_instance()
+                    ->db->get_where('users', ['last_name' => $lastName])
+                    ->row_array();
+                self::assertNotEmpty($customer, $case['suffix']);
+                self::assertSame('', (string) ($customer['email'] ?? ''), $case['suffix']);
+                $customerId = (int) $customer['id'];
+                $createdCustomerIds[] = $customerId;
+                $appointment = get_instance()
+                    ->db->get_where('appointments', ['notes' => $marker])
+                    ->row_array();
+                self::assertNotEmpty($appointment, $case['suffix']);
+                self::assertSame($customerId, (int) $appointment['id_users_customer'], $case['suffix']);
+                self::assertSame((int) $case['provider_id'], (int) $appointment['id_users_provider'], $case['suffix']);
+                self::assertSame($fixture->serviceId, (int) $appointment['id_services'], $case['suffix']);
+                $createdAppointmentIds[] = (int) $appointment['id'];
+                self::assertTrue(
+                    get_instance()->permissions->has_customer_access((int) $case['actor_id'], $customerId),
+                    $case['suffix'],
+                );
+            }
+        } finally {
+            try {
+                foreach ($createdAppointmentMarkers as $marker) {
+                    foreach (
+                        get_instance()
+                            ->db->get_where('appointments', ['notes' => $marker])
+                            ->result_array()
+                        as $row
+                    ) {
+                        $createdAppointmentIds[] = (int) $row['id'];
+                    }
+                }
+                foreach ($createdCustomerNames as $lastName) {
+                    foreach (
+                        get_instance()
+                            ->db->get_where('users', ['last_name' => $lastName])
+                            ->result_array()
+                        as $row
+                    ) {
+                        $createdCustomerIds[] = (int) $row['id'];
+                    }
+                }
+                $createdAppointmentIds = array_values(array_unique($createdAppointmentIds));
+                $createdCustomerIds = array_values(array_unique($createdCustomerIds));
+                foreach ($createdAppointmentIds as $appointmentId) {
+                    get_instance()->db->delete('reschedule_authorities', ['appointment_id' => $appointmentId]);
+                    get_instance()->appointments_model->delete($appointmentId);
+                }
+                foreach ($createdCustomerIds as $customerId) {
+                    get_instance()->db->delete('users', ['id' => $customerId]);
+                }
+            } finally {
+                $this->restoreRequiredCustomerSettings();
+            }
+        }
+    }
+
     public function testCalendarFeedsProjectGeneratedUnavailabilityWithoutCapabilityFields(): void
     {
         $fixture = $this->fixture;
@@ -1386,6 +1505,37 @@ final class CalendarCustomerAccessHttpTest extends TestCase
             ->row_array();
         self::assertSame($this->limitCustomerAccessSnapshot['value'], $restored['value'] ?? null);
         $this->limitCustomerAccessSnapshot = null;
+    }
+
+    private function snapshotRequiredCustomerSettings(): void
+    {
+        foreach (
+            ['require_email', 'require_phone_number', 'require_address', 'require_city', 'require_zip_code']
+            as $name
+        ) {
+            $this->requiredCustomerSettingsSnapshot[$name] =
+                get_instance()
+                    ->db->get_where('settings', ['name' => $name])
+                    ->row_array() ?:
+                null;
+        }
+    }
+
+    private function setRequiredCustomerSettings(string $value): void
+    {
+        foreach (array_keys($this->requiredCustomerSettingsSnapshot) as $name) {
+            get_instance()->db->update('settings', ['value' => $value], ['name' => $name]);
+        }
+    }
+
+    private function restoreRequiredCustomerSettings(): void
+    {
+        foreach ($this->requiredCustomerSettingsSnapshot as $name => $snapshot) {
+            if ($snapshot !== null) {
+                get_instance()->db->update('settings', ['value' => $snapshot['value']], ['name' => $name]);
+            }
+        }
+        $this->requiredCustomerSettingsSnapshot = [];
     }
 
     private function restoreProviderRolePermissions(): void
