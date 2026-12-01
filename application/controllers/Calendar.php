@@ -1002,7 +1002,7 @@ class Calendar extends EA_Controller
             (array_key_exists('id_parent_appointment', $unavailability) &&
                 $unavailability['id_parent_appointment'] !== null)
         ) {
-            throw new InvalidArgumentException('Protected unavailability fields cannot be changed.');
+            throw new RuntimeException('Protected unavailability fields cannot be changed.', 403);
         }
     }
 

@@ -39,6 +39,7 @@ class CalendarEventPermissionsTest extends TestCase
     /** @var array<int> */
     private array $createdBufferIds = [];
     private object $originalExceptions;
+    private \EA_Output $originalOutput;
     private ?array $providerRoleSnapshot = null;
     private ?array $adminBlockedPeriodsSnapshot = null;
 
@@ -48,6 +49,16 @@ class CalendarEventPermissionsTest extends TestCase
         $exceptions = &load_class('Exceptions', 'core');
         $this->originalExceptions = $exceptions;
         $exceptions = new CalendarEventPermissionsTestExceptions();
+        $this->originalOutput = get_instance()->output;
+        get_instance()->output = new class extends \EA_Output {
+            public int $statusCode = 200;
+
+            public function set_status_header($code = 200, $text = '')
+            {
+                $this->statusCode = (int) $code;
+                return parent::set_status_header($code, $text);
+            }
+        };
         $this->fixtures = new BookingFlowFixtures();
         $this->fixtures->snapshotSettings(['limit_customer_access']);
         $this->fixtures->setSetting('limit_customer_access', '0');
@@ -71,6 +82,7 @@ class CalendarEventPermissionsTest extends TestCase
     {
         $exceptions = &load_class('Exceptions', 'core');
         $exceptions = $this->originalExceptions;
+        get_instance()->output = $this->originalOutput;
         foreach ($this->createdBufferIds as $bufferId) {
             get_instance()->db->delete('appointments', ['id' => $bufferId]);
         }
@@ -242,6 +254,7 @@ class CalendarEventPermissionsTest extends TestCase
         ];
         $this->controller()->save_unavailability();
 
+        $this->assertSame(403, get_instance()->output->statusCode);
         $this->assertDenied('Protected unavailability fields cannot be changed.');
         $afterManual = $this->appointmentRow($manualId);
         $this->assertSame($beforeManual, $afterManual);
@@ -274,6 +287,7 @@ class CalendarEventPermissionsTest extends TestCase
         ];
         $this->controller()->save_unavailability();
 
+        $this->assertSame(403, get_instance()->output->statusCode);
         $this->assertDenied('Protected unavailability fields cannot be changed.');
         $created = get_instance()
             ->db->where('start_datetime', '2035-03-05 14:00:00')
