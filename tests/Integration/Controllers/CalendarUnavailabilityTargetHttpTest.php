@@ -208,6 +208,82 @@ final class CalendarUnavailabilityTargetHttpTest extends TestCase
         }
     }
 
+    public function testSecretaryRelationRevocationDeniesCreateEditDeleteWithoutMutation(): void
+    {
+        $fixture = $this->fixture;
+        self::assertNotNull($fixture);
+        $admin = $this->authenticatedClient();
+        $secretaryPayload = $fixture->secretaryWritePayload('relation-revocation', [$fixture->providerId]);
+        $created = $admin->post('secretaries/store', [
+            'secretary' => [
+                'first_name' => $secretaryPayload['firstName'],
+                'last_name' => $secretaryPayload['lastName'],
+                'email' => $secretaryPayload['email'],
+                'notes' => $secretaryPayload['notes'],
+                'providers' => $secretaryPayload['providers'],
+                'settings' => $secretaryPayload['settings'],
+            ],
+        ]);
+        self::assertSame(200, $created->statusCode, $created->body);
+        self::assertTrue((bool) (json_decode($created->body, true, 512, JSON_THROW_ON_ERROR)['success'] ?? false));
+        $state = $fixture->secretaryWriteState($secretaryPayload['email']);
+        $secretaryId = (int) ($state['user']['id'] ?? 0);
+        self::assertGreaterThan(0, $secretaryId);
+        $client = $this->server?->client();
+        self::assertNotNull($client);
+        self::assertSame(200, $client->get('login')->statusCode);
+        $login = $client->post('login/validate', [
+            'username' => $secretaryPayload['settings']['username'],
+            'password' => $fixture->password,
+        ]);
+        self::assertSame(200, $login->statusCode, $login->body);
+        self::assertTrue((bool) (json_decode($login->body, true, 512, JSON_THROW_ON_ERROR)['success'] ?? false));
+
+        $control = $client->post('calendar/save_unavailability', [
+            'unavailability' => $this->payload($fixture->providerId, '_secretary_relation_control'),
+        ]);
+        self::assertSame(200, $control->statusCode, $control->body);
+        self::assertTrue((bool) (json_decode($control->body, true, 512, JSON_THROW_ON_ERROR)['success'] ?? false));
+        $controlRow = get_instance()
+            ->db->get_where('appointments', [
+                'notes' => $fixture->run . '_secretary_relation_control',
+            ])
+            ->row_array();
+        self::assertNotEmpty($controlRow);
+        self::assertTrue(
+            (bool) get_instance()->db->delete('secretaries_providers', [
+                'id_users_secretary' => $secretaryId,
+                'id_users_provider' => $fixture->providerId,
+            ]),
+        );
+        $before = $this->mutationSnapshot();
+
+        $deniedCreate = $client->post('calendar/save_unavailability', [
+            'unavailability' => $this->payload($fixture->providerId, '_secretary_relation_create'),
+        ]);
+        self::assertSame(403, $deniedCreate->statusCode, $deniedCreate->body);
+        self::assertSame($before, $this->mutationSnapshot());
+
+        $deniedEdit = $client->post('calendar/save_unavailability', [
+            'unavailability' => [
+                'id' => (int) $controlRow['id'],
+                'start_datetime' => $controlRow['start_datetime'],
+                'end_datetime' => $controlRow['end_datetime'],
+                'notes' => $fixture->run . '_secretary_relation_edit',
+                'id_users_provider' => $fixture->providerId,
+                'is_unavailability' => true,
+            ],
+        ]);
+        self::assertSame(403, $deniedEdit->statusCode, $deniedEdit->body);
+        self::assertSame($before, $this->mutationSnapshot());
+
+        $deniedDelete = $client->post('calendar/delete_unavailability', [
+            'unavailability_id' => (int) $controlRow['id'],
+        ]);
+        self::assertSame(403, $deniedDelete->statusCode, $deniedDelete->body);
+        self::assertSame($before, $this->mutationSnapshot());
+    }
+
     private function authenticatedClient(bool $followRedirects = true): GateHttpClient
     {
         $fixture = $this->fixture;

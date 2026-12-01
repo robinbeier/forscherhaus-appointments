@@ -185,6 +185,125 @@ final class CalendarAppointmentProviderTargetHttpTest extends TestCase
         }
     }
 
+    public function testSecretaryLosesProviderRelationWithoutMutatingAppointmentOrBuffers(): void
+    {
+        $fixture = $this->requireFixture();
+        $db = get_instance()->db;
+        self::assertTrue(
+            (bool) $db->update(
+                'services',
+                ['buffer_before' => 10, 'buffer_after' => 10],
+                ['id' => $fixture->serviceId],
+            ),
+        );
+        self::assertSame([], $db->get_where('appointments', ['id_services' => $fixture->serviceId])->result_array());
+
+        $admin = $this->authenticatedClient();
+        $secretaryPayload = $fixture->secretaryWritePayload('appointment-revocation', [$fixture->providerId]);
+        $createdSecretary = $admin->post('secretaries/store', [
+            'secretary' => [
+                'first_name' => $secretaryPayload['firstName'],
+                'last_name' => $secretaryPayload['lastName'],
+                'email' => $secretaryPayload['email'],
+                'notes' => $secretaryPayload['notes'],
+                'providers' => $secretaryPayload['providers'],
+                'settings' => $secretaryPayload['settings'],
+            ],
+        ]);
+        self::assertSame(200, $createdSecretary->statusCode, $createdSecretary->body);
+        self::assertTrue((bool) ($this->json($createdSecretary)['success'] ?? false), $createdSecretary->body);
+        $secretaryState = $fixture->secretaryWriteState($secretaryPayload['email']);
+        self::assertNotEmpty($secretaryState['user']['id'] ?? null, $createdSecretary->body);
+        $secretaryId = (int) $secretaryState['user']['id'];
+        foreach (['add', 'edit', 'delete'] as $action) {
+            self::assertTrue(can($action, PRIV_APPOINTMENTS, $secretaryId), $action);
+        }
+        self::assertSame(
+            1,
+            $db
+                ->get_where('secretaries_providers', [
+                    'id_users_secretary' => $secretaryId,
+                    'id_users_provider' => $fixture->providerId,
+                ])
+                ->num_rows(),
+        );
+        $secretary = $this->server?->client();
+        self::assertNotNull($secretary);
+        self::assertSame(200, $secretary->get('login')->statusCode);
+        $login = $secretary->post('login/validate', [
+            'username' => $secretaryPayload['settings']['username'],
+            'password' => $fixture->password,
+        ]);
+        self::assertSame(200, $login->statusCode, $login->body);
+        self::assertTrue((bool) ($this->json($login)['success'] ?? false), $login->body);
+
+        $created = $secretary->post('calendar/save_appointment', [
+            'appointment_data' => [
+                'start_datetime' => date('Y-m-d 13:00:00', strtotime('+14 days')),
+                'end_datetime' => date('Y-m-d 13:30:00', strtotime('+14 days')),
+                'notes' => $fixture->run . '_secretary-created',
+                'id_users_provider' => $fixture->providerId,
+                'id_users_customer' => $fixture->customerId,
+                'id_services' => $fixture->serviceId,
+                'is_unavailability' => false,
+            ],
+            'customer_data' => [],
+        ]);
+        self::assertSame(200, $created->statusCode, $created->body);
+        self::assertTrue((bool) ($this->json($created)['success'] ?? false), $created->body);
+        $appointment = $db->get_where('appointments', ['notes' => $fixture->run . '_secretary-created'])->row_array();
+        self::assertNotEmpty($appointment, $created->body);
+        $appointmentId = (int) $appointment['id'];
+        $before = $this->secretaryMutationSnapshot($appointmentId);
+        self::assertCount(2, $before['buffers']);
+
+        self::assertTrue(
+            (bool) $db->delete('secretaries_providers', [
+                'id_users_secretary' => $secretaryId,
+                'id_users_provider' => $fixture->providerId,
+            ]),
+        );
+
+        $createDenied = $secretary->post('calendar/save_appointment', [
+            'appointment_data' => [
+                'start_datetime' => date('Y-m-d 14:00:00', strtotime('+14 days')),
+                'end_datetime' => date('Y-m-d 14:30:00', strtotime('+14 days')),
+                'notes' => $fixture->run . '_secretary-create-denied',
+                'id_users_provider' => $fixture->providerId,
+                'id_users_customer' => $fixture->customerId,
+                'id_services' => $fixture->serviceId,
+                'is_unavailability' => false,
+            ],
+            'customer_data' => [],
+        ]);
+        self::assertSame(403, $createDenied->statusCode, $createDenied->body);
+        self::assertSame(
+            [],
+            $db->get_where('appointments', ['notes' => $fixture->run . '_secretary-create-denied'])->result_array(),
+        );
+        self::assertSame($before, $this->secretaryMutationSnapshot($appointmentId));
+
+        $editDenied = $secretary->post('calendar/save_appointment', [
+            'appointment_data' => [
+                'id' => $appointmentId,
+                'start_datetime' => $appointment['start_datetime'],
+                'end_datetime' => $appointment['end_datetime'],
+                'notes' => $fixture->run . '_secretary-edit-denied',
+                'id_users_provider' => $fixture->providerId,
+                'id_users_customer' => $fixture->customerId,
+                'id_services' => $fixture->serviceId,
+                'is_unavailability' => false,
+            ],
+            'customer_data' => [],
+        ]);
+        self::assertSame(403, $editDenied->statusCode, $editDenied->body);
+        self::assertSame($before, $this->secretaryMutationSnapshot($appointmentId));
+
+        $deleteDenied = $secretary->post('calendar/delete_appointment', ['appointment_id' => $appointmentId]);
+        self::assertSame(403, $deleteDenied->statusCode, $deleteDenied->body);
+        self::assertSame($before, $this->secretaryMutationSnapshot($appointmentId));
+    }
+
     private function requireFixture(): DefenseCycleFixtures
     {
         self::assertNotNull($this->fixture);
@@ -258,6 +377,26 @@ final class CalendarAppointmentProviderTargetHttpTest extends TestCase
         $fixture = $this->requireFixture();
         $max = (int) (get_instance()->db->select_max('id')->get('users')->row_array()['id'] ?? 0);
         return max($max, $fixture->actorId, $fixture->providerId, $fixture->customerId) + 1000;
+    }
+
+    /** @return array<string, mixed> */
+    private function secretaryMutationSnapshot(int $appointmentId): array
+    {
+        $fixture = $this->requireFixture();
+        $db = get_instance()->db;
+        $appointments = $db
+            ->order_by('id')
+            ->get_where('appointments', ['id_services' => $fixture->serviceId])
+            ->result_array();
+        $buffers = $db->get_where('appointments', ['id_parent_appointment' => $appointmentId])->result_array();
+        usort($buffers, static fn(array $left, array $right): int => ((int) $left['id']) <=> ((int) $right['id']));
+        return [
+            'customer' => $fixture->row('users', $fixture->customerId),
+            'appointment' => $fixture->row('appointments', $appointmentId),
+            'appointments' => $appointments,
+            'buffers' => $buffers,
+            'service' => $fixture->row('services', $fixture->serviceId),
+        ];
     }
 
     private function startAppointmentRequest(GateHttpClient $client, array $payload, CurlMultiHandle $multi): CurlHandle

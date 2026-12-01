@@ -1002,6 +1002,93 @@ final class CalendarCustomerAccessHttpTest extends TestCase
         }
     }
 
+    public function testSecretaryLosesAssignedProviderDataAfterRelationRemoval(): void
+    {
+        $fixture = $this->fixture;
+        self::assertNotNull($fixture);
+        $appointment = $fixture->appointment();
+        $beforeCustomer = $fixture->row('users', $fixture->customerId);
+        $beforeAppointment = $fixture->row('appointments', (int) $appointment['id']);
+        get_instance()->load->model('unavailabilities_model');
+        $unavailabilityId = (int) get_instance()->unavailabilities_model->save([
+            'start_datetime' => date('Y-m-d 11:00:00', strtotime('+14 days')),
+            'end_datetime' => date('Y-m-d 11:30:00', strtotime('+14 days')),
+            'notes' => $fixture->run . '-secretary-relation-unavailability',
+            'id_users_provider' => $fixture->providerId,
+        ]);
+        self::assertGreaterThan(0, $unavailabilityId);
+        $this->foreignAppointmentIds[] = $unavailabilityId;
+        $beforeUnavailability = $fixture->row('appointments', $unavailabilityId);
+        [$username, $password] = $this->createSecretary($fixture->providerId, $fixture->run . '-relation-revocation');
+        $client = $this->login($username, $password);
+
+        try {
+            self::assertSame(200, $client->get('calendar/index')->statusCode);
+            foreach (
+                ['calendar/get_calendar_appointments', 'calendar/get_calendar_appointments_for_table_view']
+                as $path
+            ) {
+                $response = $this->calendarRead($client, $path);
+                $appointmentIds = array_map(
+                    static fn(array $row): int => (int) ($row['id'] ?? 0),
+                    $response['appointments'] ?? [],
+                );
+                $unavailabilityIds = array_map(
+                    static fn(array $row): int => (int) ($row['id'] ?? 0),
+                    $response['unavailabilities'] ?? [],
+                );
+                self::assertContains((int) $appointment['id'], $appointmentIds, $path);
+                self::assertContains($unavailabilityId, $unavailabilityIds, $path);
+            }
+
+            self::assertTrue(
+                (bool) get_instance()->db->delete('secretaries_providers', [
+                    'id_users_secretary' => $this->secretaryId,
+                    'id_users_provider' => $fixture->providerId,
+                ]),
+            );
+            $page = $client->get('calendar/index');
+            self::assertSame(200, $page->statusCode, $page->body);
+            $pageVars = $this->scriptVars($page->body);
+            self::assertSame([], $pageVars['secretary_providers'] ?? null);
+            self::assertSame([], $pageVars['available_providers'] ?? null);
+            self::assertSame([], $pageVars['customers'] ?? null);
+            self::assertStringNotContainsString((string) $appointment['hash'], $page->body);
+            self::assertStringNotContainsString($this->customerEmail($fixture->customerId), $page->body);
+            self::assertStringNotContainsString((string) $beforeUnavailability['notes'], $page->body);
+            self::assertSame($beforeCustomer, $fixture->row('users', $fixture->customerId));
+            self::assertSame($beforeAppointment, $fixture->row('appointments', (int) $appointment['id']));
+            self::assertSame($beforeUnavailability, $fixture->row('appointments', $unavailabilityId));
+
+            foreach (
+                ['calendar/get_calendar_appointments', 'calendar/get_calendar_appointments_for_table_view']
+                as $path
+            ) {
+                $response = $this->calendarRead($client, $path);
+                $appointmentIds = array_map(
+                    static fn(array $row): int => (int) ($row['id'] ?? 0),
+                    $response['appointments'] ?? [],
+                );
+                $unavailabilityIds = array_map(
+                    static fn(array $row): int => (int) ($row['id'] ?? 0),
+                    $response['unavailabilities'] ?? [],
+                );
+                self::assertNotContains((int) $appointment['id'], $appointmentIds, $path);
+                self::assertNotContains($unavailabilityId, $unavailabilityIds, $path);
+            }
+            $direct = $client->get('calendar/index/' . rawurlencode((string) $appointment['hash']));
+            self::assertSame(403, $direct->statusCode, $direct->body);
+            self::assertStringNotContainsString((string) $appointment['hash'], $direct->body);
+            self::assertSame($beforeCustomer, $fixture->row('users', $fixture->customerId));
+            self::assertSame($beforeAppointment, $fixture->row('appointments', (int) $appointment['id']));
+            self::assertSame($beforeUnavailability, $fixture->row('appointments', $unavailabilityId));
+        } finally {
+            if ($this->secretaryId !== null) {
+                get_instance()->db->delete('secretaries_providers', ['id_users_secretary' => $this->secretaryId]);
+            }
+        }
+    }
+
     private function login(string $username, string $password): GateHttpClient
     {
         $client = $this->server?->client();
