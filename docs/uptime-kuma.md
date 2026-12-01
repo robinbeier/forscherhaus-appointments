@@ -90,6 +90,23 @@ The preparation and cutover artifacts are retained under
 `/root/kuma-upgrade-2.5.11-20261112`; the preparation copy is not a substitute
 for the fresh cutover backup.
 
+#### Retention cleanup (2026-11-15)
+
+At the November 15 cleanup, the 2.5.11 rollback set was still under
+`/root/kuma-upgrade-2.5.11-20261112`. It included the cutover backup,
+`rollback-ready-cutover-data`, and the hash-verified `old-image.tar`. The cutover
+backup and rollback-ready copy were compared file by file, and the image hash
+matched `old-image.sha256`. No new restore trial was run during this cleanup.
+
+The older 2.5.7, 2.5.8, and 2.5.9 upgrade directories had their
+`data-backup`, `live-data-backup`, `rollback-ready-data`, and
+`rollback-image.tar` removed after the current rollback set was checked. Their
+earlier `trial-old` and `trial-new` data copies had already been removed. Small
+operation records, compose files, manifests, and logs in those directories may
+still remain as historical evidence; the old rollback instructions below are
+historical records and are not a current statement that those artifacts are
+available.
+
 ### 2.5.9 production update (2026-10-31)
 
 [Upstream 2.5.9](https://github.com/louislam/uptime-kuma/releases/tag/2.5.9)
@@ -105,11 +122,10 @@ At 16:45 UTC all seven active monitors had fresh successful results after the
 switch, including all five Push monitors; the production validation passed
 again afterwards. The full local pre-PR gate, including coverage, also passed.
 
-Recovery artifacts, including the exact previous Compose file, 2.5.8 image,
-matching data backup and prepared rollback copy, are retained under
-`/root/kuma-upgrade-2.5.9-20261031`. Follow the matched image/data rollback
-procedure below, substituting these artifacts and 2.5.8 for the older version;
-preserve the newer data separately. The isolated old-image restore is recovery
+The 2.5.9 recovery artifacts were retained under
+`/root/kuma-upgrade-2.5.9-20261031` during that upgrade. The data copies and
+rollback image were retired in the 2026-11-15 retention cleanup; the remaining
+files are historical evidence only. The isolated old-image restore was recovery
 evidence, not a live rollback exercise.
 
 ### 2.5.8 production update (2026-10-26)
@@ -157,15 +173,16 @@ establish this update's outcome; future operations require fresh live checks.
 
 #### 2.5.8 rollback path
 
-Recovery artifacts are retained host-local under
-`/root/kuma-upgrade-2.5.8-20261026`: `compose.before.yml`, `rollback-image.tar`,
-`live-data-backup`, `live-backup-files.sha256.json`, `rollback-ready-data`,
-`baseline.json`, `config-digest.py`, and the trial/operation evidence.
+Recovery artifacts were retained host-local under
+`/root/kuma-upgrade-2.5.8-20261026` during that upgrade. The data copies and
+`rollback-image.tar` were retired in the 2026-11-15 retention cleanup;
+`compose.before.yml`, manifests, hashes, and trial/operation records remain as
+historical evidence.
 The matched rollback image is the official
 `louislam/uptime-kuma:2.5.7-slim@sha256:4837e2b531b118d2fad24430fabed1488b14542f03b2bebf035497271b3a1ee8`.
 Older custom 2.5.6 and 2.5.3 artifacts belong to historical upgrades below.
 
-For an authorized rollback:
+For an authorized rollback at the time of the 2.5.8 upgrade:
 
 1. Obtain the shared production-change lock and verify the current image,
    host-owned Compose, retained old image and matching full backup. Confirm the
@@ -272,13 +289,13 @@ results after the switch, including all five Push monitors. The complete
 gate also passed. These observations establish this update's result, not a
 permanent health guarantee or an authenticated dashboard-login test.
 
-Recovery artifacts remain host-local under
-`/root/kuma-upgrade-2.5.7-20261023`: `compose.before.yml`, `rollback-image.tar`,
-`live-data-backup`, `live-backup-files.sha256.json`, `rollback-ready-data`, and
-the trial/operation evidence. The rollback image is the custom 2.5.6 image
-listed above, not the older 2.5.3 fallback. Stop Kuma before restoring that
-image and its matching full backup together; preserve the newer data directory
-separately. Do not run the one-shot switch script again to request rollback.
+Recovery artifacts were retained host-local under
+`/root/kuma-upgrade-2.5.7-20261023` during that upgrade. The data copies and
+rollback image were retired in the 2026-11-15 retention cleanup; the remaining
+compose file, manifests, hashes, and trial/operation records are historical
+evidence only. The rollback image was the custom 2.5.6 image listed above, not
+the older 2.5.3 fallback. Do not run the one-shot switch script again to
+request rollback.
 
 ### Application-upgrade procedure used for 2.5.7
 
