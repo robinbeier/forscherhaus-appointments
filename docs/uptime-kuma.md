@@ -24,7 +24,7 @@ Host-owned:
 
 ## Container controls
 
-The repository template pins the 2.5.11 image and retains root-owned
+The repository template pins the 2.5.13 image and retains root-owned
 `/app/data` compatibility while applying a read-only root filesystem, a small
 `/tmp` tmpfs, `no-new-privileges`, 384 MiB memory/512 MiB memory-plus-swap,
 128 PIDs, and 5 MiB/3-file JSON logs. Startup testing showed that dropping all
@@ -52,13 +52,31 @@ Compose file is host-owned: an authorized rollout must separately reconcile
 these controls there, preserve the exact previous Compose file and data backup,
 and use that pair for rollback without overwriting the newer data directory.
 
+### 2.5.13 pending reactivation
+
+Upstream released [2.5.13](https://github.com/louislam/uptime-kuma/releases/tag/2.5.13)
+on 2026-12-01. It fixes SNMPv3 session and username persistence, updates
+dependencies, and updates Chromium to reject the eMudhra certificate for
+browser monitors. The repository records this as the next candidate only. No
+2.5.13 production rollout has been performed while the booking server is
+stopped.
+
+The official Docker Hub multi-architecture index currently resolves to
+`sha256:4028be66c425621731407e992343d486f7b74e4e28956de032ce85552285beaa`.
+When the server is brought back for the next booking phase, recheck the
+`2.5.13-slim` tag and digest before changing the host-owned image. Take a fresh
+stopped full-data backup and a matched rollback copy, then preserve the existing data mount, loopback
+binding, restart policy, and host-owned Compose settings. Validate startup,
+SQLite integrity, configuration continuity, all active monitors, and fresh
+Push heartbeats before treating the upgrade as complete.
+
 ## Production Snapshot
 
 The repository template's desired image is the official
-`louislam/uptime-kuma:2.5.11-slim@sha256:3c3a54a7338a41129163d933295076424e51b07f861a4cdf96a68b50bdde7a73`.
-The host-owned production Compose file now uses the 2.5.11 image after the
-verified image-only switch described below. The previous 2.5.9 and 2.5.8
-validation records remain documented below.
+`louislam/uptime-kuma:2.5.13-slim@sha256:4028be66c425621731407e992343d486f7b74e4e28956de032ce85552285beaa`.
+The host-owned production Compose file remains on the verified 2.5.11 image
+until the next booking-phase reactivation and validation. The previous 2.5.9
+and 2.5.8 validation records remain documented below.
 A repository merge alone does not update the host-owned Compose file.
 
 ### 2.5.11 production update (2026-11-12)
