@@ -115,9 +115,12 @@ a floating major tag or a successful old build does not update an existing
 container. Verify `node --version` inside each rebuilt image.
 
 The Kuma Compose template uses the official
-`louislam/uptime-kuma:2.5.11-slim` image pinned by digest. The 2.5.11 image
-retains the patched Node.js 22.23.5 runtime, so the template has no local
-Kuma image build or Node overlay. See [the Kuma operations notes](uptime-kuma.md#2511-production-update-2026-11-12)
+`louislam/uptime-kuma:2.5.13-slim` image pinned to multi-architecture index
+digest `sha256:4028be66c425621731407e992343d486f7b74e4e28956de032ce85552285beaa`.
+The host-owned production service remains on the verified 2.5.11 image until
+the next booking-phase reactivation. The 2.5.13 image retains the patched
+Node.js 22.23.5 runtime, so the template has no local Kuma image build or Node
+overlay. See [the Kuma operations notes](uptime-kuma.md#2513-pending-reactivation)
 for the release notes, rollout status and matched-image rollback requirements.
 
 ### PHP-FPM session storage
