@@ -109,6 +109,10 @@ For the tailnet-only SSH cutover completed and verified on 2026-10-30, see the
 
 ## Production Map
 
+For the spring rebuild, use the [PQC planning and release acceptance
+criteria](post-quantum-readiness.md#spring-rebuild-and-release-acceptance)
+before opening the new booking service.
+
 Current accepted baseline:
 
 - Ubuntu 26.04 LTS on host `booking-server`

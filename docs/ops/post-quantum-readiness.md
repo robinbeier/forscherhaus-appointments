@@ -1,9 +1,9 @@
 # Post-quantum cryptography readiness
 
-This document records the repository-level preparation for the transition to
-post-quantum cryptography (PQC). It is an inventory and acceptance plan. It
-does not claim that the currently powered-off production host negotiates a PQC
-key exchange.
+The spring rebuild is the target for production acceptance. The old booking
+host is out of service until the rebuild. The local pilots establish package
+behavior, and the acceptance checks below establish what the new service
+actually negotiates.
 
 The joint statement calls for migration to the NIST PQC standards and for
 accelerating that migration. NIST recommends beginning with a cryptographic
@@ -20,9 +20,9 @@ Sources:
 
 | Surface | Repository evidence | PQC-relevant question | Current status |
 | --- | --- | --- | --- |
-| Public web HTTPS | Production uses Apache and Certbot. The local nginx fixture is HTTP-only on `127.0.0.1:80`. See `docs/ops/agent-operations.md` and `docker/nginx/nginx.conf`. | Which component terminates public TLS, which TLS library and version does it use, and which TLS 1.3 key-exchange group is negotiated? | Open until the host and an external connection are checked. |
+| Public web HTTPS | The previous production baseline used Apache and Certbot. The local nginx fixture is HTTP-only on `127.0.0.1:80`. See `docs/ops/agent-operations.md` and `docker/nginx/nginx.conf`. | Which component terminates public TLS, which TLS library and version does it use, and which TLS 1.3 key-exchange group is negotiated? | Verify on the rebuilt host and from an external client. |
 | LDAP authentication | The application requires LDAP StartTLS and certificate verification. The local fixture uses port 389. See `docs/ldap.md` and `application/libraries/Ldap_client.php`. | Which OpenLDAP and TLS library versions are deployed, and can the directory path use a supported hybrid key exchange? | Local protocol contract is known. Production versions and negotiation are open. |
-| SSH and overlay access | The documented production access path is SSH over the Tailscale overlay. See `docs/ops/agent-operations.md`. | Which SSH implementation and cryptographic algorithms protect administrative sessions? | Open until the host is powered on and read-only facts are collected. |
+| SSH and overlay access | The documented production access path is SSH over the Tailscale overlay. See `docs/ops/agent-operations.md`. | Which SSH implementation and cryptographic algorithms protect administrative sessions? | Collect the facts on the rebuilt host. |
 | Outbound mail | No active outbound mail transport is documented in the checked-in operating instructions. | If booking data leaves through a mail relay, which hops use TLS and which key exchange can they negotiate? | Confirm whether this path is in service before assigning a migration task. |
 | Backup transfer and storage | The backup producer writes a fixed database dump and metadata set under the host-local backup root. See `docs/ops/production-backup-set-producer.md`. | Is backup data encrypted at rest or during any off-host transfer, and where are keys managed? | Open. The repository contract does not establish encryption at rest. |
 | Application secrets and passwords | Passwords use Argon2id and random tokens use the operating system CSPRNG. See `application/helpers/password_helper.php` and the appointment models. | Does any long-lived public-key operation or encrypted application payload require migration? | No PQC change is proposed from the repository evidence. |
@@ -51,17 +51,29 @@ The live virtual host and any proxy or edge still require acceptance.
 Both variants also check that the probe distinguishes a certificate hostname
 mismatch from an unreachable TCP port and exits nonzero for both.
 
-## Production acceptance after power-on
+## Spring rebuild and release acceptance
 
-The following checks are read-only and must be completed before deciding on a
-production configuration change:
+Before provisioning, record the intended TLS termination point, distribution
+and TLS stack, public hostname, and certificate issuance and renewal path.
+If a proxy or CDN terminates public TLS, document the edge and origin as
+separate hops, including origin certificate verification and the evidence
+available for each hop. Identify who can change and roll back each policy.
 
-1. On the booking server, run the following command and save its timestamp,
-   TCP port 443 listener ownership, Apache process mappings and package
-   versions as operator evidence.
+Run the local pilot for the chosen stack where available, and stage the intended virtual host
+and proxy policy with synthetic data. Start with the package defaults and
+change group policy only if testing shows a need. Use the same probe profiles
+in staging and at the new public endpoint. The public endpoint may be reachable
+for acceptance while the booking service is still closed to users.
+
+Before opening bookings, collect the following read-only evidence:
+
+1. If the rebuilt origin uses Ubuntu Apache, run the following from the
+   operator checkout over the enrolled SSH host key. Save the timestamp,
+   TCP port 443 listener ownership, Apache mappings and package versions.
 
    ```bash
-   sudo bash scripts/ops/pqc_apache_tls_facts.sh
+   ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=10 \
+     root@booking-server 'bash -s' < scripts/ops/pqc_apache_tls_facts.sh
    ```
 
    Linux process mappings show the TLS module and library actually loaded by
@@ -84,26 +96,59 @@ production configuration change:
    bash scripts/ops/pqc_tls_probe.sh dasforscherhaus-leg.de 443 classical
    ```
 
-   The probe uses the given DNS hostname for SNI and certificate verification
-   and sends no application data. Record all three results with the run time
-   and client OpenSSL version. The default profile measures normal OpenSSL
-   TLS 1.3 negotiation. The restricted profiles establish hybrid support and
-   classical compatibility separately. Retain the negotiated group and
-   distinguish an unreachable endpoint, a time budget exhausted before a
-   result, a trust failure, and other handshake errors. The probe returns
-   success for a verified hybrid or classical result and a nonzero exit
-   status for an error or an unrecognized group. The transport result
-   covers key exchange. Record the leaf
-   certificate signature algorithm separately if needed for the signature
-   migration inventory.
+   Use the new service hostname if it changes. The probe verifies the
+   certificate for that hostname and sends no application data. Record the
+   target, termination point, time, client OpenSSL version and results.
+   The default and hybrid-only profiles must negotiate
+   `X25519MLKEM768`. The classical-only profile must still complete verified
+   TLS 1.3 with `X25519`. All three results are required before opening
+   bookings. A classical result from the default profile means hybrid
+   negotiation still needs investigation, even if the hybrid-only profile
+   succeeds. Fix a failed result in staging and rerun acceptance after any
+   relevant change.
 
-4. Repeat the inventory for LDAP StartTLS, Tailscale/SSH, any active outbound mail hops,
-   and each backup transfer path. A successful HTTPS probe alone does not establish these
-   other protocol properties.
-5. If the deployed stack supports a NIST-standardised hybrid key exchange,
-   stage it first with a rollback plan and verify both a PQC-capable client and
-   an approved classical compatibility client. Do not force an unsupported
-   group or disable certificate validation to make the probe pass.
+The release evidence covers public TLS key exchange. Record certificate
+signature algorithms and the supported migration path separately. Update the
+inventory for LDAP StartTLS, SSH over Tailscale, active mail relays and backup
+transfers with the versions, protections and owners of the rebuilt service.
+For each in-use path, record the remaining migration decision and what
+triggers its review.
 
-The production server is currently powered off, so steps 1–4 remain open.
-The local pilot and this inventory can proceed without powering it on.
+### Backup protection
+
+The repository currently defines a closed backup-set producer. It writes one
+gzip-compressed MariaDB dump and one canonical `backup.env` manifest per set
+under `/root/backups/easyappointments/<id>/`. Use the existing
+[producer and restore contract](production-backup-set-producer.md) when
+designing encryption, transfers and retention. Keep the published set format
+and its integrity checks intact.
+
+For every planned copy, record the location, owner, retention period, data
+sensitivity, transport path, encryption at rest, key owner, and restore path.
+Cover the host-local backup root, every off-host or removable copy, and any
+provider-managed snapshot. Classify the SQL dump as potentially containing
+booking and account data. Record the sensitivity and protection of the
+metadata separately.
+
+Before release, verify the following:
+
+- Transport encryption is identified for every transfer. Record the protocol,
+  endpoint identity and whether the negotiated key exchange is hybrid.
+  Prioritise off-host transfers of data that must remain confidential long
+  after the transfer. Assign any remaining migration work to an owner.
+- Each copy has a documented at-rest protection policy. Record the scope,
+  algorithm or provider-managed mode, and whether the manifest and integrity
+  evidence receive the same protection as the dump.
+- Keys have a named custodian, independent access control, rotation or
+  replacement procedure, and a tested way to recover access. Store key
+  material only in the designated key store or recovery location.
+- Retention and deletion are documented per copy and preserve the immutable
+  set and restore-attestation contracts.
+- Retrieve and decrypt a synthetic set through the intended recovery path,
+  then restore it into an isolated MariaDB instance. Check the dump digest,
+  the manifest binding and the restored schema and data.
+
+Keep a redacted inventory and the restore result with timestamps, software or
+provider versions, and the relevant configuration identifiers. Do not record
+passwords, key material, protected set identifiers in general-purpose logs, or
+SQL contents.
