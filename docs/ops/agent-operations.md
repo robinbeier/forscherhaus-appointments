@@ -336,6 +336,8 @@ If an older host snapshot contains unverifiable archive-only releases:
 Certbot or TLS issue:
 
 - Check certificate expiry and timers through `prod_validate_after_change.sh`.
+- For hybrid TLS key exchange, see the [post-quantum readiness inventory and
+  acceptance procedure](post-quantum-readiness.md).
 - Use `--with-certbot-dry-run` only when needed; it talks to Let's Encrypt.
 - Do not replace certs manually unless the Apache vhost state is understood.
 
