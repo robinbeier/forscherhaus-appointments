@@ -152,3 +152,21 @@ Keep a redacted inventory and the restore result with timestamps, software or
 provider versions, and the relevant configuration identifiers. Do not record
 passwords, key material, protected set identifiers in general-purpose logs, or
 SQL contents.
+
+#### Local backup pilot on 2026-12-03
+
+The pilot used `age` 1.4.0 with a hybrid ML-KEM-768 and X25519 recipient.
+It encrypted a synthetic SQL dump and its manifest together using only the
+public recipient key. The separate private recovery key was used to decrypt
+the archive. The repository verifier checked the manifest binding, sizes and
+SHA-256 against a separately retained test handoff.
+
+A fresh, isolated MariaDB 10.11.19 instance restored all three synthetic
+bookings with matching customer data and the expected foreign-key
+constraint. Decryption rejected a wrong key and modified ciphertext.
+The repository verifier also rejected a separately modified dump before
+import. The temporary keys and test instances were removed.
+
+The spring rebuild still needs a backup destination, retention policy and
+named recovery-key custodian. Rehearse retrieval and recovery through the
+intended transfer path with a synthetic set before opening bookings.
