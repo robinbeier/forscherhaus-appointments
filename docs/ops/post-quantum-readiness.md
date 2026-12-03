@@ -29,39 +29,74 @@ Sources:
 
 ## Local pilot
 
-Run the bounded, synthetic-data TLS pilot from the repository root:
+Run either synthetic TLS pilot from the repository root:
 
 ```bash
-bash scripts/ci/pqc_tls_smoke.sh
+bash scripts/ci/pqc_tls_smoke.sh          # Debian, explicit group policy
+bash scripts/ci/pqc_tls_smoke.sh ubuntu   # Ubuntu 26.04, default group policy
 ```
 
-The pilot builds a disposable Debian test environment with Apache and OpenSSL.
-The build requires Docker and access to the Debian image and package mirrors.
-The test container runs without external networking or published ports and
-generates its own certificate for `pqc.test`.
+Docker needs the selected base image and its package mirrors during the build.
+The test containers run without external networking or published ports and
+generate their own RSA certificate for `pqc.test`.
 
-Both connections must verify the synthetic certificate and negotiate TLS 1.3.
-One client offers only `X25519MLKEM768` and must negotiate that hybrid group.
-The other offers only `X25519` and must negotiate that classical group. A
-failed configuration, certificate check, handshake or group check exits
-nonzero. The handshake checks cover key exchange. The test certificate uses RSA.
+Both variants require a verified TLS 1.3 handshake with the hybrid-only
+(`X25519MLKEM768`) and classical-only (`X25519`) client profiles. Ubuntu also
+requires the default OpenSSL client profile to negotiate `X25519MLKEM768` with
+the Ubuntu Apache package's default group policy. The fixture supplies a TLS
+virtual host and leaves Ubuntu's group and protocol directives at their package
+defaults. This is representative of the documented production distribution.
+The live virtual host and any proxy or edge still require acceptance.
+
+Both variants also check that the probe distinguishes a certificate hostname
+mismatch from an unreachable TCP port and exits nonzero for both.
 
 ## Production acceptance after power-on
 
 The following checks are read-only and must be completed before deciding on a
 production configuration change:
 
-1. Run `bash scripts/ops/prod_doctor.sh` and record the Apache and Certbot versions and the timestamp as baseline evidence.
-2. Identify the actual public TLS termination point and confirm that the
-   certificate, protocol policy, and TLS library version belong to that component.
-   For host Apache, identify the library loaded by `mod_ssl`. The output of
-   the standalone `openssl version` command describes the client CLI.
-3. From an approved external test client, connect to the public hostname and
-   record the negotiated TLS version, key-exchange group, and certificate
-   signature algorithm. Test both a normal modern-client handshake and
-   an explicit hybrid-only offer. Use the public hostname for SNI and
-   certificate verification. Record a separate classical compatibility result. Do not record cookies, appointment data, or private
-   keys.
+1. On the booking server, run the following command and save its timestamp,
+   TCP port 443 listener ownership, Apache process mappings and package
+   versions as operator evidence.
+
+   ```bash
+   sudo bash scripts/ops/pqc_apache_tls_facts.sh
+   ```
+
+   Linux process mappings show the TLS module and library actually loaded by
+   Apache. The package versions describe the installed packages. A mapping
+   marked deleted can indicate a running process still using an older file.
+   Use `scripts/ops/prod_doctor.sh` as a supplementary baseline for Certbot.
+
+2. Confirm the public TLS termination point against the routing, any
+   CDN/proxy configuration and the Apache virtual host. The TCP listener and
+   process mappings describe host-local evidence. If public TLS terminates
+   upstream, obtain the corresponding runtime evidence for that component
+   through its operator interface.
+
+3. From an approved external Linux client with OpenSSL 3.5 or newer, a current
+   system trust store and GNU `timeout`, run the three profiles:
+
+   ```bash
+   bash scripts/ops/pqc_tls_probe.sh dasforscherhaus-leg.de 443 default
+   bash scripts/ops/pqc_tls_probe.sh dasforscherhaus-leg.de 443 hybrid
+   bash scripts/ops/pqc_tls_probe.sh dasforscherhaus-leg.de 443 classical
+   ```
+
+   The probe uses the given DNS hostname for SNI and certificate verification
+   and sends no application data. Record all three results with the run time
+   and client OpenSSL version. The default profile measures normal OpenSSL
+   TLS 1.3 negotiation. The restricted profiles establish hybrid support and
+   classical compatibility separately. Retain the negotiated group and
+   distinguish an unreachable endpoint, a time budget exhausted before a
+   result, a trust failure, and other handshake errors. The probe returns
+   success for a verified hybrid or classical result and a nonzero exit
+   status for an error or an unrecognized group. The transport result
+   covers key exchange. Record the leaf
+   certificate signature algorithm separately if needed for the signature
+   migration inventory.
+
 4. Repeat the inventory for LDAP StartTLS, Tailscale/SSH, any active outbound mail hops,
    and each backup transfer path. A successful HTTPS probe alone does not establish these
    other protocol properties.
