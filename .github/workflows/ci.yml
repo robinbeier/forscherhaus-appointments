@@ -585,7 +585,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
-          node-version: '24.22.3'
+          node-version: '24.24.0'
           check-latest: true
           cache: npm
       - name: Install frontend test dependencies
@@ -777,7 +777,7 @@ jobs:
         if: steps.js_changes.outputs.needs_node == 'true'
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
-          node-version: '24.22.3'
+          node-version: '24.24.0'
           check-latest: true
           cache: npm
       - name: Install npm dependencies
@@ -1075,7 +1075,7 @@ jobs:
         if: needs.changes.outputs.integration_smoke == 'true'
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
-          node-version: '24.22.3'
+          node-version: '24.24.0'
           check-latest: true
           cache: npm
       - name: Install Node.js dependencies
