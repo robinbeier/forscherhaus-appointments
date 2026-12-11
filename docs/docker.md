@@ -109,8 +109,8 @@ The November 11, 2026 Node.js security releases are the minimum runtime baseline
 Node 24.22.3 on the 24.x line, or Node 26.13.1 and newer. The root npm engine
 range and setup checks reject Node 25 and older, unpatched Node 26 releases.
 CI pins Node 24.24.0; the PDF renderer uses `node:24.24.0-bookworm-slim` pinned by digest.
-The PHP development image installs NodeSource 24.x and fails its build if that
-runtime is older than 24.22.3. Rebuild cached images after a security release;
+The PHP development image copies Node.js from its separately pinned
+`node:24.22.3-bookworm-slim` build stage and checks that runtime during the build. Rebuild cached images after a security release;
 a floating major tag or a successful old build does not update an existing
 container. Verify `node --version` inside each rebuilt image.
 
