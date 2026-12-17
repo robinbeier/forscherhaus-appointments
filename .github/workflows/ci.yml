@@ -598,7 +598,7 @@ jobs:
       - name: Setup PHP
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
-          php-version: "8.4.27"
+          php-version: "8.4.29"
           coverage: none
           extensions: gd
           tools: composer:v2
@@ -713,7 +713,7 @@ jobs:
       - name: Setup PHP
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
-          php-version: "8.4.27"
+          php-version: "8.4.29"
           coverage: none
           extensions: gd
           tools: composer:v2
@@ -833,7 +833,7 @@ jobs:
       - name: Setup PHP
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
-          php-version: "8.4.27"
+          php-version: "8.4.29"
           coverage: none
           extensions: gd
           tools: composer:v2
@@ -874,7 +874,7 @@ jobs:
       - name: Setup PHP
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
-          php-version: "8.4.27"
+          php-version: "8.4.29"
           coverage: none
           extensions: gd
           tools: composer:v2
@@ -930,7 +930,7 @@ jobs:
       - name: Setup PHP
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
-          php-version: "8.4.27"
+          php-version: "8.4.29"
           coverage: none
           extensions: gd
           tools: composer:v2
@@ -1057,7 +1057,7 @@ jobs:
       - name: Setup PHP
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
-          php-version: "8.4.27"
+          php-version: "8.4.29"
           coverage: none
           extensions: curl,gd,intl,ldap,mbstring,mysqli,pdo,pdo_mysql,sockets,xml,zip,exif,sqlite3,gettext,bcmath
           tools: composer:v2
@@ -1280,7 +1280,7 @@ jobs:
       - name: Setup PHP
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
-          php-version: "8.4.27"
+          php-version: "8.4.29"
           coverage: xdebug
           extensions: gd
           tools: composer:v2
@@ -1344,7 +1344,7 @@ jobs:
       - name: Setup PHP
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
-          php-version: "8.4.27"
+          php-version: "8.4.29"
           coverage: xdebug
           extensions: gd
           tools: composer:v2
@@ -1445,7 +1445,7 @@ jobs:
       - name: Setup PHP
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
-          php-version: "8.4.27"
+          php-version: "8.4.29"
           coverage: none
           extensions: dom, simplexml
           tools: none
@@ -1638,7 +1638,7 @@ jobs:
         if: needs.changes.outputs.runtime_checks_required == 'true'
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
-          php-version: "8.4.27"
+          php-version: "8.4.29"
           coverage: none
           extensions: gd
           tools: composer:v2
@@ -1979,7 +1979,7 @@ jobs:
       - name: Setup PHP
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
-          php-version: "8.4.27"
+          php-version: "8.4.29"
           coverage: none
           extensions: gd
           tools: composer:v2
@@ -2096,7 +2096,7 @@ jobs:
       - name: Setup PHP
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
-          php-version: "8.4.27"
+          php-version: "8.4.29"
           coverage: none
           extensions: gd
           tools: composer:v2

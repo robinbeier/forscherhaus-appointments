@@ -750,7 +750,7 @@ class CiWorkflowContractTest extends TestCase
         }
         $setupPhp = $steps['Setup PHP'];
         self::assertSame('shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962', $setupPhp['uses'] ?? null);
-        self::assertSame('8.4.27', $setupPhp['with']['php-version'] ?? null);
+        self::assertSame('8.4.29', $setupPhp['with']['php-version'] ?? null);
         self::assertSame('xdebug', $setupPhp['with']['coverage'] ?? null);
         self::assertSame('gd', $setupPhp['with']['extensions'] ?? null);
         self::assertSame('composer:v2', $setupPhp['with']['tools'] ?? null);

@@ -60,7 +60,7 @@ docker run --detach --rm \
     --network "$network" \
     --network-alias php-fpm \
     --volume "$docroot:/var/www/html:ro" \
-    php:8.4.27-fpm-alpine >/dev/null
+    php:8.4.29-fpm-alpine@sha256:1e7e20372d19bf7ec8b02a5c55ba38cd779e1566b6eb8e27d783771341aca3d9 >/dev/null
 docker run --detach --rm \
     --name "$nginx_container" \
     --network "$network" \
