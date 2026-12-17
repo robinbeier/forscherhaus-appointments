@@ -43,7 +43,7 @@ services:
             - '127.0.0.1:3306:3306'
 
     phpmyadmin:
-        image: 'phpmyadmin:5.2.3@sha256:e4b3eb5305cd42d21512bb55def2bab52625d56df927ad4ee1864a9354c84d40'
+        image: 'phpmyadmin:5.2.3@sha256:c2f2c4b0244ad5e0dcbf2998069259c1367c5e547ff873e22f9010031de9b72f'
         ports:
             - '127.0.0.1:8080:80'
         environment:
@@ -91,7 +91,7 @@ services:
             - LDAPTLS_REQCERT=demand
 
     ldap-tls-init:
-        image: php:8.4.27-cli-bookworm@sha256:b3e907a1108629c562c4bb313ce3449e34d49991f6bb2487913f6146f47200fe
+        image: php:8.4.29-cli-bookworm@sha256:663dc718f727b7a85a191a45441a736a9d52ff3212f2e831fe4a358ee3d23fcc
         command:
             - bash
             - -ec
