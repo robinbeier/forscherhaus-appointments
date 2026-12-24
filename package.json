@@ -52,7 +52,7 @@
         "@prettier/plugin-php": "^0.24.0",
         "babel-preset-minify": "^0.5.2",
         "del": "^8.0.1",
-        "eslint": "^10.0.3",
+        "eslint": "^10.15.0",
         "fs-extra": "^11.3.4",
         "gulp": "^5.0.1",
         "gulp-babel": "^8.0.0",
