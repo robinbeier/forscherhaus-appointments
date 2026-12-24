@@ -952,7 +952,7 @@ App.Pages.Booking = (function () {
                 </div>
                 <div class="mb-2">
                     <i class="fas fa-calendar-day me-2"></i>
-                    ${formattedSelectedDate}
+                    ${App.Utils.String.escapeHtml(formattedSelectedDate)}
                 </div> 
                 <div class="mb-2">
                     <i class="fas fa-clock me-2"></i>

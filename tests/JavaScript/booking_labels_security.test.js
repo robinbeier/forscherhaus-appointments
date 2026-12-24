@@ -21,6 +21,7 @@ function createHarness({
     providerName,
     currency,
     location,
+    selectedHourText = '10:00',
     termsAccepted = false,
     privacyAccepted = false,
 }) {
@@ -42,7 +43,7 @@ function createHarness({
     const fields = new Map([
         ['#select-service', {val: () => '11', find: () => ({text: () => serviceName})}],
         ['#select-provider', {val: () => '71', find: () => ({text: () => providerName})}],
-        ['#available-hours', {find: () => ({text: () => '10:00'})}],
+        ['#available-hours', {find: () => ({text: () => selectedHourText})}],
         ['#select-date', {val: () => ''}],
         ['#first-name', {val: () => ''}],
         ['#last-name', {val: () => ''}],
@@ -179,6 +180,37 @@ test('booking HTML sinks preserve ordinary ampersands and accents as text', () =
     assert.match(harness.rendered.appointmentDetails, /Mathe &amp; Musik für Schüler:innen/);
     assert.match(harness.rendered.appointmentDetails, /Jörg Ährens/);
     assert.match(harness.rendered.serviceDescription.join(''), /Raum A &amp; B/);
+});
+
+test('booking confirmation treats selected hour text as text rather than markup', () => {
+    const harness = createHarness({
+        serviceName: 'Forschung',
+        providerName: 'Ada Lovelace',
+        currency: '€',
+        location: 'Raum A',
+        selectedHourText: '10:00 <b>slot</b> &',
+    });
+
+    harness.api.updateConfirmFrame();
+
+    assert.match(harness.rendered.appointmentDetails, /2026-09-09 10:00 &lt;b&gt;slot&lt;\/b&gt; &amp;/);
+    assert.equal(harness.rendered.appointmentDetails.includes('<b>slot</b>'), false);
+});
+
+test('booking confirmation preserves ordinary 24-hour and 12-hour slot labels', () => {
+    for (const selectedHourText of ['14:30', '2:30 pm']) {
+        const harness = createHarness({
+            serviceName: 'Forschung',
+            providerName: 'Ada Lovelace',
+            currency: '€',
+            location: 'Raum A',
+            selectedHourText,
+        });
+
+        harness.api.updateConfirmFrame();
+
+        assert.ok(harness.rendered.appointmentDetails.includes(`2026-09-09 ${selectedHourText}`));
+    }
 });
 
 test('booking submits both policy consent states explicitly', () => {
