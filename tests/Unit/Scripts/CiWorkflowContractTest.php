@@ -122,6 +122,33 @@ class CiWorkflowContractTest extends TestCase
         }
     }
 
+    public function testDefenseCacheBuildOverlapsMysqlPullAndPropagatesEitherFailure(): void
+    {
+        foreach ([1, 2] as $shard) {
+            $steps = $this->namedSteps($this->workflowJob("defense-cycle-ordinary-flows-shard-{$shard}"));
+            $build = $this->stepRun($steps, 'Build PHP with bounded layer cache');
+            self::assertStringContainsString(
+                'docker compose -f docker-compose.yml -f docker/compose.ci-local.yml pull --policy missing mysql &',
+                $build,
+            );
+            self::assertMatchesRegularExpression(
+                '/mysql_pull=\$!.*python3 -B .*defense_php_cache\.py.*wait "\$mysql_pull"/s',
+                $build,
+            );
+
+            foreach ([[0, 0, 0], [17, 0, 17], [0, 23, 23]] as [$pull, $php, $expected]) {
+                $script = "docker() { return {$pull}; }\npython3() { return {$php}; }\n" . $build;
+                $process = proc_open(['bash', '-e', '-c', $script], [], $pipes, null, [
+                    'RESTORE_OUTCOME' => 'success',
+                    'RESTORED_KEY' => 'fixture',
+                    'PHP_CACHE_DIR' => '/dev/null',
+                ]);
+                self::assertIsResource($process);
+                self::assertSame($expected, proc_close($process), "shard {$shard}, pull {$pull}, PHP {$php}");
+            }
+        }
+    }
+
     public function testDefenseSelectionRetainsPullRequestAndMainPushDiffSemantics(): void
     {
         $workflow = Yaml::parseFile(__DIR__ . '/../../../.github/workflows/ci.yml');
