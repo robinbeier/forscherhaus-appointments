@@ -1947,7 +1947,13 @@ jobs:
           if [[ "$RESTORE_OUTCOME" != success || -z "$RESTORED_KEY" ]]; then
             rm -rf -- "$PHP_CACHE_DIR/import"
           fi
-          python3 -B scripts/ci/defense_php_cache.py --resolve-compose --cache-dir "$PHP_CACHE_DIR" --report storage/logs/ci/php-build/summary.json
+          # Fetch only the pinned image. The isolated runner still owns startup and cleanup.
+          docker compose -f docker-compose.yml -f docker/compose.ci-local.yml pull --policy missing mysql &
+          mysql_pull=$!
+          build_status=0
+          python3 -B scripts/ci/defense_php_cache.py --resolve-compose --cache-dir "$PHP_CACHE_DIR" --report storage/logs/ci/php-build/summary.json || build_status=$?
+          wait "$mysql_pull"
+          exit "$build_status"
       - name: Prepare complete PHP layer archive
         id: php-cache-save-preparation
         env:
@@ -2064,7 +2070,13 @@ jobs:
           if [[ "$RESTORE_OUTCOME" != success || -z "$RESTORED_KEY" ]]; then
             rm -rf -- "$PHP_CACHE_DIR/import"
           fi
-          python3 -B scripts/ci/defense_php_cache.py --resolve-compose --cache-dir "$PHP_CACHE_DIR" --report storage/logs/ci/php-build/summary.json
+          # Fetch only the pinned image. The isolated runner still owns startup and cleanup.
+          docker compose -f docker-compose.yml -f docker/compose.ci-local.yml pull --policy missing mysql &
+          mysql_pull=$!
+          build_status=0
+          python3 -B scripts/ci/defense_php_cache.py --resolve-compose --cache-dir "$PHP_CACHE_DIR" --report storage/logs/ci/php-build/summary.json || build_status=$?
+          wait "$mysql_pull"
+          exit "$build_status"
       - name: Prepare complete PHP layer archive
         id: php-cache-save-preparation
         env:

@@ -203,6 +203,35 @@ unless both shard jobs succeed and each supplies one passing receipt. Each
 shard uses its own cache-save key and receipt artifact; the aggregator retains
 the existing required-check name and publishes the combined receipts.
 
+Both jobs fetch the pinned MySQL image if missing while building PHP. The
+build step waits for both commands and fails if either fails. Only the
+isolated runner starts services. Compare the combined build step plus
+`compose_start` with the previous serial sum. The PHP cache report times
+BuildKit alone, so it cannot establish a workflow speedup.
+
+Baseline on 2026-12-24, from [run 51530899107](https://github.com/robinbeier/forscherhaus-appointments/actions/runs/51530899107)
+through [run 51584719452](https://github.com/robinbeier/forscherhaus-appointments/actions/runs/51584719452):
+34 of 35 PR runs passed, one failed in build-test, none reran. Each success
+had the same 800 distinct passing Defense class/case pairs (433 + 367).
+The aggregator finished last in all 34. Median / nearest-rank P95 in seconds:
+
+| Measurement | Shard 1 | Shard 2 |
+| --- | ---: | ---: |
+| Job creation to start | 10.5 / 53 | 12 / 51 |
+| Job start to isolated step | 38 / 45 | 37.5 / 49 |
+| PHP build step | 15 / 19 | 15 / 17 |
+| Compose start within isolated step | 13.8 / 16.3 | 13.6 / 16.9 |
+| PHPUnit within isolated step | 120 / 152.4 | 116 / 146.1 |
+| Whole job | 202 / 237 | 194.5 / 242 |
+
+Workflow elapsed time was 252 / 324 seconds. Summed job time was 16.08 /
+18.43 runner-minutes before billing rounding. Compare like routes separately:
+32 successes ran 16 jobs and only two ran 24 of 25 (18.65 runner-minutes
+median). Shard 2 finished later in 10 runs, with one tie. Moving 14 seconds from the first
+finish time to the second with all other timings fixed raised the modeled
+workflow median to 259 seconds. Keep the partition and remeasure on natural
+runs before moving classes.
+
 Both shards reuse the existing `runtime_checks_required` output without a
 separate allowlist or draft exception.
 Ordinary Markdown under `docs/` skips the complete job; runtime, contract,
